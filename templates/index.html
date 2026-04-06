@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini E-Voting</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f0f2f5; color: #333; }
+    header { background: #1a3a5c; color: white; padding: 20px 40px; }
+    header h1 { font-size: 1.8rem; }
+    header p { font-size: 0.9rem; opacity: 0.8; margin-top: 4px; }
+    .container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    .card { background: white; border-radius: 10px; padding: 24px; margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h2 { color: #1a3a5c; margin-bottom: 16px; font-size: 1.2rem; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; font-size: 0.9rem; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid #ddd;
+                    border-radius: 6px; font-size: 0.95rem; margin-bottom: 14px; }
+    button { background: #1a3a5c; color: white; border: none; padding: 10px 22px;
+             border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+    button:hover { background: #274f7a; }
+    .msg { padding: 10px 14px; border-radius: 6px; margin-top: 10px; font-size: 0.9rem; }
+    .msg.success { background: #d4edda; color: #155724; }
+    .msg.error   { background: #f8d7da; color: #721c24; }
+    .result-bar { display: flex; align-items: center; margin-bottom: 10px; gap: 12px; }
+    .bar-wrap { flex: 1; background: #e9ecef; border-radius: 4px; height: 22px; overflow: hidden; }
+    .bar { background: #1a3a5c; height: 100%; border-radius: 4px; transition: width 0.4s; }
+    .result-name { width: 140px; font-weight: bold; font-size: 0.9rem; }
+    .result-count { width: 40px; text-align: right; font-size: 0.9rem; color: #555; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>🗳️ Mini E-Voting</h1>
+  <p>Système de vote électronique — TP Persistance des données</p>
+</header>
+<div class="container">
+
+  <!-- INSCRIPTION -->
+  <div class="card">
+    <h2>📋 Inscription Électeur</h2>
+    <label>Nom</label>
+    <input type="text" id="nom" placeholder="Votre nom">
+    <label>Email</label>
+    <input type="email" id="email" placeholder="votre@email.com">
+    <label>Mot de passe</label>
+    <input type="password" id="mdp" placeholder="********">
+    <button onclick="inscrire()">S'inscrire</button>
+    <div id="msg-inscription"></div>
+  </div>
+
+  <!-- VOTER -->
+  <div class="card">
+    <h2>✅ Voter</h2>
+    <label>ID Électeur</label>
+    <input type="number" id="v-electeur" placeholder="Ex: 1">
+    <label>ID Élection</label>
+    <input type="number" id="v-election" placeholder="Ex: 1">
+    <label>ID Candidat</label>
+    <input type="number" id="v-candidat" placeholder="Ex: 1">
+    <button onclick="voter()">Voter</button>
+    <div id="msg-vote"></div>
+  </div>
+
+  <!-- RÉSULTATS -->
+  <div class="card">
+    <h2>📊 Résultats</h2>
+    <label>ID Élection</label>
+    <input type="number" id="r-election" placeholder="Ex: 1">
+    <button onclick="afficherResultats()">Voir résultats</button>
+    <div id="resultats" style="margin-top:16px;"></div>
+  </div>
+
+</div>
+<script>
+async function inscrire() {
+  const nom = document.getElementById('nom').value;
+  const email = document.getElementById('email').value;
+  const mdp = document.getElementById('mdp').value;
+  const div = document.getElementById('msg-inscription');
+  try {
+    const res = await fetch('/electeurs', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ nom, email, mot_de_passe: mdp })
+    });
+    const data = await res.json();
+    div.className = 'msg ' + (res.ok ? 'success' : 'error');
+    div.textContent = res.ok ? `✔ Inscrit ! Votre ID: ${data.id}` : `✘ ${data.error}`;
+  } catch(e) { div.className='msg error'; div.textContent='Erreur réseau'; }
+}
+
+async function voter() {
+  const div = document.getElementById('msg-vote');
+  try {
+    const res = await fetch('/vote', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        electeur_id: +document.getElementById('v-electeur').value,
+        election_id: +document.getElementById('v-election').value,
+        candidat_id: +document.getElementById('v-candidat').value
+      })
+    });
+    const data = await res.json();
+    div.className = 'msg ' + (res.ok ? 'success' : 'error');
+    div.textContent = res.ok ? `✔ ${data.message}` : `✘ ${data.error}`;
+  } catch(e) { div.className='msg error'; div.textContent='Erreur réseau'; }
+}
+
+async function afficherResultats() {
+  const id = document.getElementById('r-election').value;
+  const div = document.getElementById('resultats');
+  try {
+    const res = await fetch(`/elections/${id}/resultats`);
+    const data = await res.json();
+    if (!data.length) { div.innerHTML = '<em>Aucun résultat.</em>'; return; }
+    const max = Math.max(...data.map(d => d.votes)) || 1;
+    div.innerHTML = data.map(d => `
+      <div class="result-bar">
+        <span class="result-name">${d.candidat}</span>
+        <div class="bar-wrap"><div class="bar" style="width:${(d.votes/max)*100}%"></div></div>
+        <span class="result-count">${d.votes} vote(s)</span>
+      </div>`).join('');
+  } catch(e) { div.textContent = 'Erreur réseau'; }
+}
+</script>
+</body>
+</html>
