@@ -58,4 +58,4 @@ python app.py
 
 ## Auteur
 
-Ndolo Junior — TP Persistance Flask & MySQL
+JEFFREY — TP Persistance Flask & MySQL
